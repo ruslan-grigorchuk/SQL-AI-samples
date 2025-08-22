@@ -21,8 +21,24 @@ public class SqlConnectionFactory : ISqlConnectionFactory
     {
         var connectionString = Environment.GetEnvironmentVariable("CONNECTION_STRING");
 
-        return string.IsNullOrEmpty(connectionString)
-            ? throw new InvalidOperationException("Connection string is not set in the environment variable 'CONNECTION_STRING'.\n\nHINT: Have a local SQL Server, with a database called 'test', from console, run `SET CONNECTION_STRING=Server=.;Database=test;Trusted_Connection=True;TrustServerCertificate=True` and the load the .sln file")
-            : connectionString;
+        if (string.IsNullOrEmpty(connectionString))
+        {
+            throw new InvalidOperationException("Connection string is not set in the environment variable 'CONNECTION_STRING'.\n\nHINT: Have a local SQL Server, with a database called 'test', from console, run `SET CONNECTION_STRING=Server=.;Database=test;Trusted_Connection=True;TrustServerCertificate=True` and the load the .sln file");
+        }
+
+        // If READONLY=true, add ApplicationIntent=ReadOnly using SqlConnectionStringBuilder
+        var readOnlyEnv = Environment.GetEnvironmentVariable("READONLY");
+        var isReadOnlyMode = string.Equals(readOnlyEnv, "true", StringComparison.OrdinalIgnoreCase);
+
+        if (isReadOnlyMode)
+        {
+            var builder = new SqlConnectionStringBuilder(connectionString)
+            {
+                ApplicationIntent = ApplicationIntent.ReadOnly
+            };
+            return builder.ConnectionString;
+        }
+
+        return connectionString;
     }
 }

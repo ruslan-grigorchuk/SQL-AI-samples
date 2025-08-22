@@ -28,13 +28,31 @@ internal class Program
 
         // Register ISqlConnectionFactory and Tools for DI
         _ = builder.Services.AddSingleton<ISqlConnectionFactory, SqlConnectionFactory>();
-        _ = builder.Services.AddSingleton<Tools>();
+        
+        // Check READONLY environment variable
+        var readOnlyEnv = Environment.GetEnvironmentVariable("READONLY");
+        var isReadOnlyMode = string.Equals(readOnlyEnv, "true", StringComparison.OrdinalIgnoreCase);
 
         // Register MCP server and tools (instance-based)
-        _ = builder.Services
+        var mcpBuilder = builder.Services
             .AddMcpServer()
-            .WithStdioServerTransport()
-            .WithToolsFromAssembly();
+            .WithStdioServerTransport();
+
+        if (isReadOnlyMode)
+        {
+            // Register only readonly tools
+            _ = builder.Services.AddSingleton<ReadOnlyTools>();
+            _ = mcpBuilder.WithTools<ReadOnlyTools>();
+        }
+        else
+        {
+            // Register both read and write tools separately
+            _ = builder.Services.AddSingleton<ReadOnlyTools>();
+            _ = builder.Services.AddSingleton<WriteTools>();
+            _ = mcpBuilder
+                .WithTools<ReadOnlyTools>()
+                .WithTools<WriteTools>();
+        }
 
         // Build the host
         var host = builder.Build();
